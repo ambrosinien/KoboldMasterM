@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kobold Mastermind</title>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:        #1a1006;
+    --bg2:       #241808;
+    --bg3:       #2e2010;
+    --card:      #32240e;
+    --border:    #6b4c1e;
+    --border2:   #9b6d2a;
+    --gold:      #e8a83a;
+    --gold2:     #f5c96a;
+    --green:     #4caf50;
+    --green2:    #81c784;
+    --red:       #e57373;
+    --red2:      #ef9a9a;
+    --white:     #f5e8cc;
+    --muted:     #a88b5a;
+    --slot-empty:#3a2c14;
+    --slot-fill: #4a3a1a;
+    --peg-black: #1a1006;
+    --peg-white: #f5e8cc;
+    --radius:    12px;
+    --radius-sm: 8px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--white);
+    font-family: 'Nunito', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    padding: 2rem 1rem 4rem;
+  }
+
+  /* Fond avec texture subtile */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background:
+      radial-gradient(ellipse 60% 40% at 50% 0%, #3a2505 0%, transparent 70%),
+      radial-gradient(ellipse 40% 30% at 80% 80%, #1e3a10 0%, transparent 60%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  #app {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 620px;
+  }
+
+  /* ── HEADER ─────────────────────────────────── */
+  header { text-align: center; margin-bottom: 1.5rem; }
+  header h1 {
+    font-family: 'Cinzel', serif;
+    font-size: clamp(1.6rem, 5vw, 2.6rem);
+    color: var(--gold);
+    text-shadow: 0 0 20px rgba(232,168,58,0.4);
+    letter-spacing: 2px;
+    line-height: 1.1;
+  }
+  header p {
+    font-size: 14px;
+    color: var(--muted);
+    margin-top: 6px;
+  }
+
+  /* ── PANNEAU CENTRAL ─────────────────────────── */
+  .panel {
+    background: var(--card);
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1.25rem;
+    margin-bottom: 1rem;
+  }
+
+  /* ── MODES ───────────────────────────────────── */
+  .mode-bar {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 1.25rem;
+  }
+  .mode-btn {
+    flex: 1;
+    padding: 8px 12px;
+    border-radius: var(--radius-sm);
+    border: 0.5px solid var(--border);
+    background: var(--bg3);
+    color: var(--muted);
+    font-family: 'Nunito', sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .mode-btn:hover { border-color: var(--border2); color: var(--white); }
+  .mode-btn.active {
+    background: var(--bg2);
+    color: var(--gold);
+    border-color: var(--gold);
+  }
+
+  /* ── LÉGENDE ─────────────────────────────────── */
+  .legend {
+    display: flex;
+    gap: 14px;
+    flex-wrap: wrap;
+    margin-bottom: 1.25rem;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .leg { display: flex; align-items: center; gap: 6px; }
+  .leg-dot {
+    width: 14px; height: 14px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .leg-icon {
+    width: 18px; height: 18px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px;
+    flex-shrink: 0;
+  }
+
+  /* ── MESSAGE ─────────────────────────────────── */
+  .msg {
+    padding: 10px 14px;
+    border-radius: var(--radius-sm);
+    border: 0.5px solid var(--border);
+    background: var(--bg3);
+    font-size: 13px;
+    color: var(--white);
+    margin-bottom: 1.25rem;
+    min-height: 40px;
+    line-height: 1.5;
+    transition: background 0.3s, border-color 0.3s;
+  }
+  .msg.win  { background: #1a3320; border-color: var(--green); color: var(--green2); }
+  .msg.lose { background: #3a1818; border-color: var(--red);   color: var(--red2); }
+
+  /* ── BOARD ───────────────────────────────────── */
+  .board { display: flex; flex-direction: column; gap: 5px; margin-bottom: 1.25rem; }
+  .row { display: flex; align-items: center; gap: 10px; }
+  .row-num {
+    width: 18px;
+    text-align: right;
+    font-size: 11px;
+    color: var(--muted);
+    flex-shrink: 0;
+  }
+  .slots { display: flex; gap: 5px; flex: 1; }
+
+  .slot {
+    width: 52px; height: 52px;
+    border-radius: var(--radius-sm);
+    border: 0.5px solid var(--border);
+    background: var(--slot-empty);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 26px;
+    transition: transform 0.1s, border-color 0.15s;
+    position: relative;
+    flex-shrink: 0;
+  }
+
+  /* Ligne active */
+  .active-row .slot {
+    cursor: pointer;
+    border: 1.5px dashed var(--border2);
+    background: var(--slot-fill);
+  }
+  .active-row .slot:hover { transform: scale(1.08); border-color: var(--gold); }
+  .active-row .slot.filled { border: 1.5px solid var(--green); background: var(--slot-fill); }
+
+  /* Image placeholder dans le slot */
+  .slot img {
+    width: 40px; height: 40px;
+    object-fit: contain;
+    border-radius: 6px;
+  }
+
+  /* ── FEEDBACK CLASSIQUE ──────────────────────── */
+  .fb-classic {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 3px;
+    width: 42px;
+    flex-shrink: 0;
+  }
+  .peg {
+    width: 12px; height: 12px;
+    border-radius: 50%;
+    background: var(--bg3);
+    border: 0.5px solid var(--border);
+  }
+  .peg.black { background: var(--peg-black); border-color: #555; box-shadow: inset 0 0 0 1px #555; }
+  .peg.white { background: var(--peg-white); border-color: var(--muted); }
+
+  /* ── FEEDBACK FACILE ─────────────────────────── */
+  .fb-easy {
+    display: flex;
+    gap: 3px;
+    flex-wrap: wrap;
+    width: 88px;
+    flex-shrink: 0;
+  }
+  .fb-kobold {
+    width: 26px; height: 26px;
+    border-radius: 50%;
+    border: 0.5px solid var(--border);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px;
+    background: var(--bg3);
+  }
+  .fb-kobold.good  { background: #1a3320; border-color: var(--green); }
+  .fb-kobold.wrong { background: #3a2e10; border-color: var(--gold); }
+  .fb-kobold.miss  { background: var(--bg3); opacity: 0.4; font-size: 10px; }
+
+  /* ── PALETTE ─────────────────────────────────── */
+  .palette-label {
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 8px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+  .palette {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-bottom: 1.25rem;
+  }
+  .pal-btn {
+    width: 52px; height: 52px;
+    border-radius: var(--radius-sm);
+    border: 0.5px solid var(--border);
+    background: var(--bg3);
+    font-size: 26px;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: transform 0.12s, border-color 0.12s;
+    position: relative;
+  }
+  .pal-btn:hover { transform: scale(1.1); border-color: var(--border2); }
+  .pal-btn.selected {
+    border: 2px solid var(--gold);
+    transform: scale(1.12);
+    background: var(--slot-fill);
+  }
+  .pal-btn img {
+    width: 40px; height: 40px;
+    object-fit: contain;
+    border-radius: 6px;
+    pointer-events: none;
+  }
+
+  /* ── BOUTONS ─────────────────────────────────── */
+  .controls { display: flex; gap: 8px; }
+  .btn {
+    padding: 9px 20px;
+    border-radius: var(--radius-sm);
+    border: 0.5px solid var(--border2);
+    background: var(--bg3);
+    color: var(--white);
+    font-family: 'Nunito', sans-serif;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .btn:hover { background: var(--bg2); border-color: var(--gold); }
+  .btn:disabled { opacity: 0.35; cursor: default; }
+  .btn-validate {
+    background: var(--green);
+    color: #0a1f0a;
+    border-color: var(--green2);
+  }
+  .btn-validate:hover { background: var(--green2); }
+  .btn-validate:disabled { background: var(--bg3); color: var(--muted); border-color: var(--border); }
+
+  /* ── RÉVÉLATION SECRÈTE ──────────────────────── */
+  #secret-area { display: none; margin-top: 1rem; }
+  #secret-area p { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+  .secret-row { display: flex; gap: 5px; }
+  .secret-slot {
+    width: 52px; height: 52px;
+    border-radius: var(--radius-sm);
+    background: var(--bg3);
+    border: 0.5px solid var(--border);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 26px;
+  }
+
+  /* ── COMPTEUR ESSAIS ─────────────────────────── */
+  .counter {
+    text-align: right;
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+
+  /* ── RESPONSIVE ──────────────────────────────── */
+  @media (max-width: 480px) {
+    .slot, .pal-btn, .secret-slot { width: 44px; height: 44px; font-size: 22px; }
+    .slot img, .pal-btn img { width: 34px; height: 34px; }
+    header h1 { font-size: 1.5rem; }
+  }
+</style>
+</head>
+<body>
+
+<div id="app">
+  <header>
+    <h1>🐉 Kobold Mastermind</h1>
+    <p>Trouve la combinaison secrète de 5 Kobolds en 10 essais</p>
+  </header>
+
+  <div class="panel">
+
+    <!-- Sélecteur de mode -->
+    <div class="mode-bar">
+      <button class="mode-btn active" id="btn-facile" onclick="setMode('facile')">🟢 Mode Facile</button>
+      <button class="mode-btn" id="btn-normal" onclick="setMode('normal')">⚫ Mode Normal</button>
+    </div>
+
+    <!-- Légende -->
+    <div class="legend" id="legend-easy">
+      <div class="leg"><div class="leg-icon" style="background:#1a3320;border:1px solid #4caf50">😊</div> Bonne position</div>
+      <div class="leg"><div class="leg-icon" style="background:#3a2e10;border:1px solid #e8a83a">🙁</div> Mauvaise position</div>
+      <div class="leg"><div class="leg-icon" style="background:#2e2010;border:0.5px solid #6b4c1e;opacity:.5"></div> Absent</div>
+    </div>
+    <div class="legend" id="legend-normal" style="display:none">
+      <div class="leg"><div class="leg-dot" style="background:#f5e8cc;border:1px solid #a88b5a"></div> Bonne couleur, bonne place</div>
+      <div class="leg"><div class="leg-dot" style="background:#1a1006;border:1px solid #6b4c1e;box-shadow:inset 0 0 0 1px #555"></div> Bonne couleur, mauvaise place</div>
+    </div>
+
+    <!-- Message -->
+    <div class="msg" id="msg">Sélectionne un Kobold dans la palette, puis clique sur une case de la ligne active.</div>
+
+    <!-- Compteur -->
+    <div class="counter" id="counter">Essai 0 / 10</div>
+
+    <!-- Plateau -->
+    <div class="board" id="board"></div>
+
+    <!-- Palette -->
+    <div class="palette-label">Kobolds disponibles</div>
+    <div class="palette" id="palette"></div>
+
+    <!-- Boutons -->
+    <div class="controls">
+      <button class="btn btn-validate" id="btn-val" onclick="validate()" disabled>✔ Valider</button>
+      <button class="btn" onclick="newGame()">↺ Nouvelle partie</button>
+    </div>
+
+    <!-- Révélation -->
+    <div id="secret-area">
+      <p>La combinaison secrète était :</p>
+      <div class="secret-row" id="secret-reveal"></div>
+    </div>
+
+  </div><!-- /panel -->
+
+  <!-- NOTE INTÉGRATION IMAGES -->
+  <!--
+    Pour remplacer les emojis par les images de Nygault :
+    1. Mets les images dans un dossier "kobolds/" à côté de ce fichier
+       (ex: kobolds/kobold1.png, kobolds/kobold2.png, …, kobolds/kobold8.png)
+    2. Dans le JS ci-dessous, remplace le tableau KOBOLDS par :
+         const KOBOLDS = [
+           { emoji: '🦎', img: 'kobolds/kobold1.png', name: 'Verdis' },
+           { emoji: '🐊', img: 'kobolds/kobold2.png', name: 'Crocos' },
+           ...etc
+         ];
+    3. Remplace la fonction renderSlot() par une version utilisant <img>
+       (voir commentaire dans le JS)
+  -->
+
+</div><!-- /app -->
+
+<script>
+/* ================================================================
+   KOBOLD MASTERMIND  —  Configuration
+   ================================================================ */
+
+/*
+  KOBOLDS : tableau des 8 personnages.
+  Chaque entrée a :
+    emoji  → affiché pendant le développement (placeholder)
+    name   → nom affiché dans les tooltips
+    img    → chemin vers l'image de Nygault (laisser null pour l'instant)
+
+  Quand img est fourni, renderKobold() affiche l'image ; sinon l'emoji.
+*/
+const KOBOLDS = [
+  { emoji: '🦎', name: 'Verdis',    img: null },
+  { emoji: '🐊', name: 'Crocos',    img: null },
+  { emoji: '🐉', name: 'Drakar',    img: null },
+  { emoji: '🦕', name: 'Dinobo',    img: null },
+  { emoji: '🦖', name: 'Rex',       img: null },
+  { emoji: '🐸', name: 'Grenox',    img: null },
+  { emoji: '🌿', name: 'Forestin',  img: null },
+  { emoji: '🔥', name: 'Flammos',   img: null },
+];
+
+const COLS = 5;   // nombre de positions
+const ROWS = 10;  // nombre d'essais max
+
+/* ================================================================
+   ÉTAT DU JEU
+   ================================================================ */
+let secret        = [];
+let boardData     = [];
+let currentRow    = 0;
+let currentGuess  = [];
+let selectedIdx   = null;
+let mode          = 'facile';
+let gameOver      = false;
+
+/* ================================================================
+   RENDU D'UN KOBOLD (emoji ou image)
+   ================================================================ */
+function renderKobold(k, size = 26) {
+  if (k.img) {
+    return `<img src="${k.img}" alt="${k.name}" style="width:${size}px;height:${size}px;object-fit:contain;border-radius:6px;">`;
+  }
+  return `<span style="font-size:${size}px;line-height:1" aria-label="${k.name}">${k.emoji}</span>`;
+}
+
+/* ================================================================
+   MODE
+   ================================================================ */
+function setMode(m) {
+  mode = m;
+  document.getElementById('btn-facile').classList.toggle('active', m === 'facile');
+  document.getElementById('btn-normal').classList.toggle('active', m === 'normal');
+  document.getElementById('legend-easy').style.display   = m === 'facile' ? 'flex' : 'none';
+  document.getElementById('legend-normal').style.display = m === 'normal' ? 'flex' : 'none';
+  newGame();
+}
+
+/* ================================================================
+   NOUVELLE PARTIE
+   ================================================================ */
+function newGame() {
+  secret       = Array.from({ length: COLS }, () => Math.floor(Math.random() * KOBOLDS.length));
+  boardData    = [];
+  currentRow   = 0;
+  currentGuess = Array(COLS).fill(null);
+  selectedIdx  = null;
+  gameOver     = false;
+
+  const msg = document.getElementById('msg');
+  msg.className = 'msg';
+  msg.textContent = 'Sélectionne un Kobold dans la palette, puis clique sur une case de la ligne active.';
+
+  document.getElementById('btn-val').disabled = true;
+  document.getElementById('secret-area').style.display = 'none';
+  document.getElementById('counter').textContent = 'Essai 0 / ' + ROWS;
+
+  renderBoard();
+  renderPalette();
+}
+
+/* ================================================================
+   PALETTE
+   ================================================================ */
+function renderPalette() {
+  const p = document.getElementById('palette');
+  p.innerHTML = KOBOLDS.map((k, i) =>
+    `<button class="pal-btn${selectedIdx === i ? ' selected' : ''}"
+       title="${k.name}"
+       aria-label="${k.name}"
+       onclick="selectKobold(${i})">
+       ${renderKobold(k, 32)}
+     </button>`
+  ).join('');
+}
+
+function selectKobold(i) {
+  selectedIdx = i;
+  renderPalette();
+}
+
+/* ================================================================
+   PLATEAU
+   ================================================================ */
+function renderBoard() {
+  const bd = document.getElementById('board');
+  let html = '';
+
+  for (let r = 0; r < ROWS; r++) {
+    const isActive  = r === currentRow && !gameOver;
+    const isPast    = r < currentRow;
+    const rowClass  = isActive ? 'row active-row' : 'row';
+    const rowLabel  = ROWS - r; // numérotation décroissante (10→1)
+
+    html += `<div class="${rowClass}">`;
+    html += `<span class="row-num">${rowLabel}</span>`;
+    html += `<div class="slots">`;
+
+    for (let c = 0; c < COLS; c++) {
+      let inner = '';
+      let filled = '';
+
+      if (isPast && boardData[r]) {
+        inner  = renderKobold(KOBOLDS[boardData[r].guess[c]], 28);
+        filled = ' filled';
+      } else if (isActive && currentGuess[c] !== null) {
+        inner  = renderKobold(KOBOLDS[currentGuess[c]], 28);
+        filled = ' filled';
+      }
+
+      const clickable = isActive
+        ? `onclick="placeKobold(${c})" role="button" aria-label="Case ${c+1}"`
+        : '';
+
+      html += `<div class="slot${filled}" ${clickable}>${inner}</div>`;
+    }
+
+    html += `</div>`; // slots
+
+    /* Feedback */
+    if (isPast && boardData[r]) {
+      html += renderFeedback(boardData[r].guess, boardData[r].feedback);
+    } else {
+      /* placeholder feedback pour aligner les lignes futures */
+      if (mode === 'normal') {
+        html += `<div class="fb-classic">${Array(COLS).fill('<div class="peg"></div>').join('')}</div>`;
+      } else {
+        html += `<div class="fb-easy">${Array(COLS).fill('<div class="fb-kobold miss"></div>').join('')}</div>`;
+      }
+    }
+
+    html += `</div>`; // row
+  }
+
+  bd.innerHTML = html;
+}
+
+function renderFeedback(guess, feedback) {
+  if (mode === 'normal') {
+    const blacks = feedback.filter(x => x === 2).length;
+    const whites = feedback.filter(x => x === 1).length;
+    let pegs = '';
+    for (let i = 0; i < COLS; i++) {
+      if (i < blacks)          pegs += '<div class="peg white"></div>';
+      else if (i < blacks + whites) pegs += '<div class="peg black"></div>';
+      else                     pegs += '<div class="peg"></div>';
+    }
+    return `<div class="fb-classic">${pegs}</div>`;
+  } else {
+    /* mode facile : on montre le kobold avec état */
+    let items = '';
+    feedback.forEach((f, i) => {
+      const cls = f === 2 ? 'good' : f === 1 ? 'wrong' : 'miss';
+      const icon = f === 2 ? '😊' : f === 1 ? '🙁' : '';
+      items += `<div class="fb-kobold ${cls}">${icon || renderKobold(KOBOLDS[guess[i]], 13)}</div>`;
+    });
+    return `<div class="fb-easy">${items}</div>`;
+  }
+}
+
+/* ================================================================
+   PLACEMENT
+   ================================================================ */
+function placeKobold(col) {
+  if (selectedIdx === null || gameOver) return;
+  currentGuess[col] = selectedIdx;
+  document.getElementById('btn-val').disabled = currentGuess.some(x => x === null);
+  renderBoard();
+}
+
+/* ================================================================
+   CALCUL DU FEEDBACK (Mastermind standard)
+   ================================================================ */
+function computeFeedback(guess, secret) {
+  const fb          = Array(COLS).fill(0);
+  const usedSecret  = Array(COLS).fill(false);
+  const usedGuess   = Array(COLS).fill(false);
+
+  /* 1er pass : positions exactes */
+  for (let i = 0; i < COLS; i++) {
+    if (guess[i] === secret[i]) {
+      fb[i] = 2;
+      usedSecret[i] = true;
+      usedGuess[i]  = true;
+    }
+  }
+  /* 2e pass : bonnes couleurs, mauvaises places */
+  for (let i = 0; i < COLS; i++) {
+    if (usedGuess[i]) continue;
+    for (let j = 0; j < COLS; j++) {
+      if (usedSecret[j]) continue;
+      if (guess[i] === secret[j]) {
+        fb[i] = 1;
+        usedSecret[j] = true;
+        break;
+      }
+    }
+  }
+  return fb;
+}
+
+/* ================================================================
+   VALIDATION
+   ================================================================ */
+function validate() {
+  if (currentGuess.some(x => x === null) || gameOver) return;
+
+  const feedback = computeFeedback(currentGuess, secret);
+  boardData[currentRow] = { guess: [...currentGuess], feedback };
+  currentRow++;
+
+  document.getElementById('counter').textContent = 'Essai ' + currentRow + ' / ' + ROWS;
+
+  const won  = feedback.every(x => x === 2);
+  const lost = !won && currentRow >= ROWS;
+
+  if (won || lost) {
+    gameOver = true;
+    const msg = document.getElementById('msg');
+    if (won) {
+      msg.className = 'msg win';
+      msg.textContent = '🎉 Bravo ! Combinaison trouvée en ' + currentRow + ' essai' + (currentRow > 1 ? 's' : '') + ' !';
+    } else {
+      msg.className = 'msg lose';
+      msg.textContent = '💀 Perdu… Tu as épuisé tes ' + ROWS + ' essais !';
+    }
+    revealSecret();
+    document.getElementById('btn-val').disabled = true;
+  } else {
+    document.getElementById('msg').textContent = 'Essai ' + currentRow + '/' + ROWS + ' — Continue !';
+    currentGuess = Array(COLS).fill(null);
+    selectedIdx  = null;
+    document.getElementById('btn-val').disabled = true;
+  }
+
+  renderBoard();
+  renderPalette();
+}
+
+/* ================================================================
+   RÉVÉLATION
+   ================================================================ */
+function revealSecret() {
+  const area = document.getElementById('secret-area');
+  const row  = document.getElementById('secret-reveal');
+  row.innerHTML = secret.map(i =>
+    `<div class="secret-slot">${renderKobold(KOBOLDS[i], 28)}</div>`
+  ).join('');
+  area.style.display = 'block';
+}
+
+/* ================================================================
+   DÉMARRAGE
+   ================================================================ */
+newGame();
+</script>
+</body>
+</html>
